@@ -1,0 +1,10 @@
+label,freq_mhz,bandwidth_khz,source_type,operator,location_detail,notes,added_by,site
+Race Control,461.0375,12.5,race_control,Track Ops,Tower,NFM primary race-control net,example,Kern Raceway
+Safety 1,462.1875,12.5,safety,Track Safety,Turn 3 corner station,,example,Kern Raceway
+Pit Lane,464.5000,12.5,pit,Pit Marshal,Pit lane,,example,Kern Raceway
+Team Alpha,467.7625,12.5,race_car,Team Alpha,Car 12 ↔ pit box 4,,example,Kern Raceway
+Race Control,461.4125,12.5,race_control,Track Ops,Tower,NFM primary race-control net,example,Tri-City Raceway
+Safety 1,462.2125,12.5,safety,Track Safety,Turn 1 corner station,,example,Tri-City Raceway
+Pit Lane,464.5500,12.5,pit,Pit Marshal,Pit lane,,example,Tri-City Raceway
+Local FM Broadcast,98.3000,200.0,broadcast,WXYZ-FM,Off-site commercial,Licensed broadcast — applies anywhere,example,
+GMRS 462.5500,462.5500,20.0,gmrs,Public,GMRS ch 15,Licensed GMRS — applies anywhere,example,

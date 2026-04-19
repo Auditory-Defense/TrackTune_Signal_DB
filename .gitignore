@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# Local database + WAL
+*.db
+*.db-wal
+*.db-shm
+
+# Captures (large binaries — do not commit)
+*.sigmf-data
+*.ci16_le
+*.iq
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tracktune-signals-db"
+version = "0.1.0"
+description = "Catalog NFM signals captured at the raceway and flag interferer candidates."
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.23"]
+
+[project.scripts]
+tracktune-db = "tracktune_signals_db.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
