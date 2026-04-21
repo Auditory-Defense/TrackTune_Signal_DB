@@ -271,13 +271,84 @@ def _open_folder(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(target)])
 
 
-def _format_scan_info(info: dict) -> str:
-    if not info:
-        return "(no scan_info)"
-    lines = []
+def _show_scan_info_dialog(parent: tk.Misc, *, title: str, info: dict) -> None:
+    """Render scan_info as two tables: summary scalars on top, peaks below."""
+    top = tk.Toplevel(parent)
+    top.title(title)
+    top.transient(parent)
+    top.geometry("720x520")
+
+    frm = ttk.Frame(top, padding=8)
+    frm.pack(fill="both", expand=True)
+    frm.columnconfigure(0, weight=1)
+    frm.rowconfigure(0, weight=1)
+    frm.rowconfigure(1, weight=2)
+
+    # Summary table — every scalar entry except peaks.
+    summary_frame = ttk.Labelframe(frm, text="Summary")
+    summary_frame.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+    summary_frame.columnconfigure(0, weight=1)
+    summary_frame.rowconfigure(0, weight=1)
+    summary_tree = ttk.Treeview(
+        summary_frame, columns=("field", "value"), show="headings", height=8
+    )
+    summary_tree.heading("field", text="Field")
+    summary_tree.heading("value", text="Value")
+    summary_tree.column("field", width=200, anchor="w")
+    summary_tree.column("value", width=480, anchor="w")
+    summary_tree.grid(row=0, column=0, sticky="nsew")
+    sb_sum = ttk.Scrollbar(summary_frame, orient="vertical", command=summary_tree.yview)
+    sb_sum.grid(row=0, column=1, sticky="ns")
+    summary_tree.configure(yscrollcommand=sb_sum.set)
+
+    peaks = info.get("peaks") or []
     for k, v in info.items():
-        lines.append(f"{k}: {v}")
-    return "\n".join(lines)
+        if k == "peaks":
+            continue
+        summary_tree.insert("", "end", values=(k, str(v)))
+
+    # Peaks table — one row per detected peak.
+    peaks_frame = ttk.Labelframe(frm, text=f"Peaks ({len(peaks)})")
+    peaks_frame.grid(row=1, column=0, sticky="nsew")
+    peaks_frame.columnconfigure(0, weight=1)
+    peaks_frame.rowconfigure(0, weight=1)
+    peaks_tree = ttk.Treeview(
+        peaks_frame,
+        columns=("freq_mhz", "hits", "power_dbfs"),
+        show="headings",
+    )
+    peaks_tree.heading("freq_mhz", text="Frequency (MHz)")
+    peaks_tree.heading("hits", text="Hits")
+    peaks_tree.heading("power_dbfs", text="Best power (dBFS)")
+    peaks_tree.column("freq_mhz", width=180, anchor="e")
+    peaks_tree.column("hits", width=80, anchor="e")
+    peaks_tree.column("power_dbfs", width=180, anchor="e")
+    peaks_tree.grid(row=0, column=0, sticky="nsew")
+    sb_pk = ttk.Scrollbar(peaks_frame, orient="vertical", command=peaks_tree.yview)
+    sb_pk.grid(row=0, column=1, sticky="ns")
+    peaks_tree.configure(yscrollcommand=sb_pk.set)
+
+    for peak in peaks:
+        if not isinstance(peak, dict):
+            continue
+        freq_hz = peak.get("rf_freq_hz")
+        hits = peak.get("hits")
+        power = peak.get("best_power_dbfs")
+        freq_mhz = (
+            f"{freq_hz / 1_000_000:.4f}"
+            if isinstance(freq_hz, (int, float))
+            else ""
+        )
+        power_str = (
+            f"{power:.2f}" if isinstance(power, (int, float)) else ""
+        )
+        peaks_tree.insert(
+            "",
+            "end",
+            values=(freq_mhz, hits if hits is not None else "", power_str),
+        )
+
+    ttk.Button(top, text="Close", command=top.destroy).pack(pady=8)
 
 
 class IngestTab(ttk.Frame):
@@ -290,8 +361,9 @@ class IngestTab(ttk.Frame):
         self._advanced_visible = False
         self._worker = None  # type: ignore[var-annotated]
         self._events: queue.Queue = queue.Queue()
-        # row_id -> raw scan_info / error traceback for the detail modal
-        self._row_detail: dict[str, str] = {}
+        # row_id -> scan_info dict (successful rows) or error-message string
+        # (errored rows); the double-click handler dispatches by type.
+        self._row_detail: dict[str, Any] = {}
         # row_id -> full meta-file path (Treeview shows just the basename)
         self._row_meta_paths: dict[str, str] = {}
 
@@ -617,7 +689,7 @@ class IngestTab(ttk.Frame):
         elif isinstance(evt, ItemDone):
             label = f"{_STATUS_DONE} {evt.channels_detected} ch"
             self._tree.set(evt.row_id, "status", label)
-            self._row_detail[evt.row_id] = _format_scan_info(evt.scan_info)
+            self._row_detail[evt.row_id] = evt.scan_info
             meta = self._tree.set(evt.row_id, "meta")
             self._log_line(
                 f"{Path(meta).name}: {evt.channels_detected} channels"
@@ -653,8 +725,15 @@ class IngestTab(ttk.Frame):
         if not sel:
             return
         row_id = sel[0]
-        body = self._row_detail.get(row_id, "(no details captured)")
-        _show_scrollable_dialog(self, title="Row detail", body=body)
+        detail = self._row_detail.get(row_id)
+        if isinstance(detail, dict):
+            _show_scan_info_dialog(self, title="Row detail", info=detail)
+        elif detail:
+            _show_scrollable_dialog(self, title="Row detail", body=str(detail))
+        else:
+            _show_scrollable_dialog(
+                self, title="Row detail", body="(no details captured)"
+            )
 
     # ---- add racetrack ----------------------------------------------------
 
