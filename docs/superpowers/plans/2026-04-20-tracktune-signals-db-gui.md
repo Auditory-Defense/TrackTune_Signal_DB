@@ -1478,7 +1478,7 @@ git commit -m "feat(gui): pre-flight scan_iq.py lookup before dispatching worker
 **Files:**
 - Modify: `src/tracktune_signals_db/gui.py`
 
-- [ ] **Step 1: Replace the `BrowseTab` stub with the full implementation**
+- [x] **Step 1: Replace the `BrowseTab` stub with the full implementation**
 
 In `src/tracktune_signals_db/gui.py`, remove the `BrowseTab` stub and replace it with:
 
@@ -1656,7 +1656,7 @@ class BrowseTab(ttk.Frame):
             self._ch_tree.delete(iid)
 ```
 
-- [ ] **Step 2: Verify all existing tests still pass**
+- [x] **Step 2: Verify all existing tests still pass**
 
 ```bash
 pytest -v
@@ -1675,7 +1675,7 @@ tracktune-db-gui --db /tmp/tt_gui_manual.db  # same DB from Task 8
 3. Click a capture row → Channels table populates with the detected channels (sorted by frequency).
 4. Switch back to Ingest, ingest one more file, switch back to Browse → the new capture appears automatically (no refresh click needed — `on_ingest_finished` wired up in Task 6).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py

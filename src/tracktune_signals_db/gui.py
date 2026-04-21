@@ -628,17 +628,176 @@ class IngestTab(ttk.Frame):
 
 
 class BrowseTab(ttk.Frame):
-    """Browse tab — stub, filled in by Task 10."""
+    """Browse tab: racetrack filter → captures table → channels table."""
+
+    _ALL_SITES = "All"
 
     def __init__(self, parent, *, app: "App") -> None:
         super().__init__(parent)
         self.app = app
+        self._build()
+        self.refresh()
+
+    def _build(self) -> None:
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=2)
+        self.rowconfigure(2, weight=1)
+
+        self._build_filter_row()
+        self._build_captures_table()
+        self._build_channels_table()
+
+    def _build_filter_row(self) -> None:
+        row = ttk.Frame(self)
+        row.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        ttk.Label(row, text="Racetrack:").pack(side="left")
+        self._site_var = tk.StringVar(value=self._ALL_SITES)
+        self._site_combo = ttk.Combobox(
+            row, textvariable=self._site_var, state="readonly", width=30
+        )
+        self._site_combo.pack(side="left", padx=6)
+        self._site_combo.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
+        ttk.Button(row, text="↻ Refresh", command=self.refresh).pack(side="left", padx=6)
+        self._count_lbl = ttk.Label(row, text="")
+        self._count_lbl.pack(side="right")
+
+    def _build_captures_table(self) -> None:
+        frame = ttk.Labelframe(self, text="Captures")
+        frame.grid(row=1, column=0, sticky="nsew")
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        cols = ("timestamp", "label", "site", "center_mhz", "sr_msps", "duration", "ch")
+        self._cap_tree = ttk.Treeview(frame, columns=cols, show="headings")
+        self._cap_tree.grid(row=0, column=0, sticky="nsew")
+        headings = {
+            "timestamp": "Timestamp",
+            "label": "Label",
+            "site": "Site",
+            "center_mhz": "Center (MHz)",
+            "sr_msps": "SR (MSPS)",
+            "duration": "Dur (s)",
+            "ch": "Ch",
+        }
+        widths = {
+            "timestamp": 180, "label": 260, "site": 140,
+            "center_mhz": 100, "sr_msps": 90, "duration": 80, "ch": 50,
+        }
+        for c in cols:
+            self._cap_tree.heading(c, text=headings[c])
+            self._cap_tree.column(c, width=widths[c], anchor="w")
+        sb = ttk.Scrollbar(frame, orient="vertical", command=self._cap_tree.yview)
+        sb.grid(row=0, column=1, sticky="ns")
+        self._cap_tree.configure(yscrollcommand=sb.set)
+        self._cap_tree.bind("<<TreeviewSelect>>", self._on_capture_selected)
+
+    def _build_channels_table(self) -> None:
+        frame = ttk.Labelframe(self, text="Channels")
+        frame.grid(row=2, column=0, sticky="nsew", pady=(8, 0))
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        cols = ("channel_id", "freq_mhz", "label", "source")
+        self._ch_tree = ttk.Treeview(frame, columns=cols, show="headings")
+        self._ch_tree.grid(row=0, column=0, sticky="nsew")
+        for c, text, width in [
+            ("channel_id", "Channel", 100),
+            ("freq_mhz", "Freq (MHz)", 120),
+            ("label", "Label", 200),
+            ("source", "Source", 140),
+        ]:
+            self._ch_tree.heading(c, text=text)
+            self._ch_tree.column(c, width=width, anchor="w")
+        sb = ttk.Scrollbar(frame, orient="vertical", command=self._ch_tree.yview)
+        sb.grid(row=0, column=1, sticky="ns")
+        self._ch_tree.configure(yscrollcommand=sb.set)
+
+    # ---- data loading -----------------------------------------------------
 
     def on_db_changed(self) -> None:
-        pass
+        self.refresh()
 
     def refresh(self) -> None:
-        pass
+        self._refresh_site_choices()
+        self._refresh_captures()
+        self._clear_channels()
+
+    def _refresh_site_choices(self) -> None:
+        with get_connection(self.app.db_path_var.get()) as conn:
+            names = [r["name"] for r in conn.execute(
+                "SELECT name FROM locations ORDER BY name"
+            )]
+        self._site_combo["values"] = [self._ALL_SITES, *names]
+        if self._site_var.get() not in (self._ALL_SITES, *names):
+            self._site_var.set(self._ALL_SITES)
+
+    def _refresh_captures(self) -> None:
+        for iid in self._cap_tree.get_children(""):
+            self._cap_tree.delete(iid)
+        site = self._site_var.get()
+        with get_connection(self.app.db_path_var.get()) as conn:
+            if site == self._ALL_SITES:
+                rows = conn.execute("""
+                    SELECT c.id, c.timestamp, c.label, l.name AS site,
+                           c.center_freq_mhz, c.sample_rate_msps, c.duration_sec,
+                           (SELECT COUNT(*) FROM channels ch WHERE ch.capture_id = c.id) AS channel_count
+                    FROM captures c
+                    LEFT JOIN locations l ON l.id = c.location_id
+                    ORDER BY c.timestamp DESC
+                """).fetchall()
+            else:
+                rows = conn.execute("""
+                    SELECT c.id, c.timestamp, c.label, l.name AS site,
+                           c.center_freq_mhz, c.sample_rate_msps, c.duration_sec,
+                           (SELECT COUNT(*) FROM channels ch WHERE ch.capture_id = c.id) AS channel_count
+                    FROM captures c
+                    LEFT JOIN locations l ON l.id = c.location_id
+                    WHERE l.name = ?
+                    ORDER BY c.timestamp DESC
+                """, (site,)).fetchall()
+        for r in rows:
+            self._cap_tree.insert(
+                "",
+                "end",
+                iid=r["id"],
+                values=(
+                    r["timestamp"] or "",
+                    r["label"] or "",
+                    r["site"] or "",
+                    f"{r['center_freq_mhz']:.3f}" if r["center_freq_mhz"] is not None else "",
+                    f"{r['sample_rate_msps']:.2f}" if r["sample_rate_msps"] is not None else "",
+                    f"{r['duration_sec']:.1f}" if r["duration_sec"] is not None else "",
+                    r["channel_count"],
+                ),
+            )
+        self._count_lbl.configure(text=f"Rows: {len(rows)}")
+
+    def _on_capture_selected(self, _event) -> None:
+        sel = self._cap_tree.selection()
+        if not sel:
+            return
+        self._load_channels_for(sel[0])
+
+    def _load_channels_for(self, capture_id: str) -> None:
+        self._clear_channels()
+        with get_connection(self.app.db_path_var.get()) as conn:
+            rows = conn.execute("""
+                SELECT channel_id, rf_freq_mhz, label, source
+                FROM channels WHERE capture_id = ? ORDER BY rf_freq_hz
+            """, (capture_id,)).fetchall()
+        for r in rows:
+            self._ch_tree.insert(
+                "",
+                "end",
+                values=(
+                    r["channel_id"] or "",
+                    f"{r['rf_freq_mhz']:.4f}" if r["rf_freq_mhz"] is not None else "",
+                    r["label"] or "",
+                    r["source"] or "",
+                ),
+            )
+
+    def _clear_channels(self) -> None:
+        for iid in self._ch_tree.get_children(""):
+            self._ch_tree.delete(iid)
 
 
 class App(tk.Tk):
