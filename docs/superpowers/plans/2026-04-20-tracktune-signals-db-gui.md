@@ -1764,7 +1764,7 @@ pytest -v
 
 Expected: 13 passed.
 
-- [ ] **Step 4: Manual check**
+- [x] **Step 4: Manual check**
 
 Launch the GUI, right-click a capture row → menu appears. "Copy capture ID" → paste in a terminal to confirm. "Open meta file location" → file manager opens at the capture's folder.
 
@@ -1783,7 +1783,7 @@ git commit -m "feat(gui): add right-click context menu on capture rows"
 - Modify: `README.md`
 - Modify: `USAGE.md`
 
-- [ ] **Step 1: Run the full manual acceptance checklist (spec §Testing)**
+- [x] **Step 1: Run the full manual acceptance checklist (spec §Testing)**
 
 Use a fresh DB path (`/tmp/tt_accept.db`) so the run is hermetic.
 
