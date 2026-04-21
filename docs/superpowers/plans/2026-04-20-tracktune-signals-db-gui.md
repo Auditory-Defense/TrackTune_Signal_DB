@@ -596,7 +596,7 @@ git commit -m "feat(gui): add IngestWorker background drain with injectable inge
 
 Separate the validation rules from the Tk dialog itself so they can be unit tested without opening a window.
 
-- [ ] **Step 1: Write the failing validation tests**
+- [x] **Step 1: Write the failing validation tests**
 
 File: `tests/test_add_location_dialog.py`
 
@@ -644,7 +644,7 @@ def test_valid_with_all_fields_accepted():
     assert ok, msg
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 ```bash
 pytest tests/test_add_location_dialog.py -v
@@ -652,7 +652,7 @@ pytest tests/test_add_location_dialog.py -v
 
 Expected: `ImportError: cannot import name 'AddLocationDialog'`.
 
-- [ ] **Step 3: Add `AddLocationDialog` skeleton with `validate()` classmethod**
+- [x] **Step 3: Add `AddLocationDialog` skeleton with `validate()` classmethod**
 
 Append to `src/tracktune_signals_db/gui.py` (before `main()`):
 
@@ -747,7 +747,7 @@ class AddLocationDialog(tk.Toplevel):
         self.destroy()
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 ```bash
 pytest tests/test_add_location_dialog.py -v
@@ -755,7 +755,7 @@ pytest tests/test_add_location_dialog.py -v
 
 Expected: `5 passed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py tests/test_add_location_dialog.py

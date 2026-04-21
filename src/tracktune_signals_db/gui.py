@@ -133,6 +133,96 @@ class IngestWorker(threading.Thread):
         self._events.put(QueueFinished(total=total, ok=ok, errors=errors))
 
 
+class AddLocationDialog(tk.Toplevel):
+    """Modal for adding a new racetrack (locations table entry).
+
+    The window is built in ``__init__``; the ``validate`` classmethod is the
+    pure rule engine and is intentionally independent of the widget so tests
+    can exercise it without a display.
+    """
+
+    def __init__(self, parent: tk.Misc, *, on_submit):
+        super().__init__(parent)
+        self.title("Add Racetrack")
+        self.transient(parent)
+        self.grab_set()
+        self._on_submit = on_submit
+        self._build()
+
+    def _build(self) -> None:
+        frm = ttk.Frame(self, padding=12)
+        frm.grid(sticky="nsew")
+        self.columnconfigure(0, weight=1)
+        frm.columnconfigure(1, weight=1)
+
+        ttk.Label(frm, text="Name *").grid(row=0, column=0, sticky="e", padx=4, pady=4)
+        self._name = ttk.Entry(frm)
+        self._name.grid(row=0, column=1, sticky="ew", padx=4, pady=4)
+        self._name.focus_set()
+
+        ttk.Label(frm, text="Latitude").grid(row=1, column=0, sticky="e", padx=4, pady=4)
+        self._lat = ttk.Entry(frm)
+        self._lat.grid(row=1, column=1, sticky="ew", padx=4, pady=4)
+
+        ttk.Label(frm, text="Longitude").grid(row=2, column=0, sticky="e", padx=4, pady=4)
+        self._lon = ttk.Entry(frm)
+        self._lon.grid(row=2, column=1, sticky="ew", padx=4, pady=4)
+
+        ttk.Label(frm, text="Notes").grid(row=3, column=0, sticky="ne", padx=4, pady=4)
+        self._notes = tk.Text(frm, height=3, width=32)
+        self._notes.grid(row=3, column=1, sticky="ew", padx=4, pady=4)
+
+        self._error = ttk.Label(frm, foreground="red")
+        self._error.grid(row=4, column=0, columnspan=2, sticky="w", padx=4)
+
+        btns = ttk.Frame(frm)
+        btns.grid(row=5, column=0, columnspan=2, sticky="e", pady=(8, 0))
+        ttk.Button(btns, text="Cancel", command=self.destroy).pack(side="right", padx=4)
+        ttk.Button(btns, text="Add", command=self._submit).pack(side="right")
+
+    @classmethod
+    def validate(
+        cls,
+        *,
+        name: str | None,
+        lat: float | None,
+        lon: float | None,
+        notes: str | None,
+    ) -> tuple[bool, str]:
+        if not name or not name.strip():
+            return False, "Name is required."
+        if lat is not None and not (-90.0 <= lat <= 90.0):
+            return False, "Latitude must be between -90 and 90."
+        if lon is not None and not (-180.0 <= lon <= 180.0):
+            return False, "Longitude must be between -180 and 180."
+        return True, ""
+
+    @staticmethod
+    def _parse_float(raw: str) -> float | None:
+        raw = raw.strip()
+        if not raw:
+            return None
+        return float(raw)
+
+    def _submit(self) -> None:
+        name = self._name.get().strip()
+        try:
+            lat = self._parse_float(self._lat.get())
+            lon = self._parse_float(self._lon.get())
+        except ValueError:
+            self._error.configure(text="Latitude and Longitude must be numeric.")
+            return
+        notes = self._notes.get("1.0", "end").strip() or None
+
+        ok, msg = self.validate(name=name, lat=lat, lon=lon, notes=notes)
+        if not ok:
+            self._error.configure(text=msg)
+            return
+
+        self._on_submit(name=name, lat=lat, lon=lon, notes=notes)
+        self.destroy()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="tracktune-db-gui")
     parser.add_argument("--db", help="Path to tracktune_signals.db")
