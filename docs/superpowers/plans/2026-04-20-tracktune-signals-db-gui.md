@@ -145,7 +145,7 @@ git commit -m "test: scaffold pytest infra with shared DB fixtures"
 - Create: `src/tracktune_signals_db/gui.py`
 - Create: `tests/test_gui_smoke.py`
 
-- [ ] **Step 1: Write the failing smoke test**
+- [x] **Step 1: Write the failing smoke test**
 
 File: `tests/test_gui_smoke.py`
 
@@ -161,7 +161,7 @@ def test_gui_module_imports():
     assert hasattr(gui, "main")
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pytest tests/test_gui_smoke.py -v
@@ -169,7 +169,7 @@ pytest tests/test_gui_smoke.py -v
 
 Expected: `ModuleNotFoundError: No module named 'tracktune_signals_db.gui'`.
 
-- [ ] **Step 3: Create the minimal module that passes**
+- [x] **Step 3: Create the minimal module that passes**
 
 File: `src/tracktune_signals_db/gui.py`
 
@@ -194,7 +194,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run the smoke test to verify it passes**
+- [x] **Step 4: Run the smoke test to verify it passes**
 
 ```bash
 pytest tests/test_gui_smoke.py -v
@@ -202,7 +202,7 @@ pytest tests/test_gui_smoke.py -v
 
 Expected: `1 passed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py tests/test_gui_smoke.py
