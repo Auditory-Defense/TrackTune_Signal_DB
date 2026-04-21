@@ -905,7 +905,7 @@ pytest tests/test_gui_smoke.py tests/test_ingest_worker.py tests/test_add_locati
 
 Expected: all prior tests still pass (1 + 7 + 5 = 13 passed).
 
-- [ ] **Step 4: Visually confirm the window opens (manual)**
+- [x] **Step 4: Visually confirm the window opens (manual)**
 
 ```bash
 tracktune-db-gui --db /tmp/tt_gui_smoke.db

@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Any, Callable
 
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, font as tkfont, messagebox
 
 from .db import DEFAULT_DB_PATH, get_connection, init_db
 import uuid
@@ -292,6 +292,8 @@ class IngestTab(ttk.Frame):
         self._events: queue.Queue = queue.Queue()
         # row_id -> raw scan_info / error traceback for the detail modal
         self._row_detail: dict[str, str] = {}
+        # row_id -> full meta-file path (Treeview shows just the basename)
+        self._row_meta_paths: dict[str, str] = {}
 
         self._build()
         self._refresh_sites()
@@ -451,18 +453,20 @@ class IngestTab(ttk.Frame):
         row_id = uuid.uuid4().hex
         try:
             pair = resolve_pair(meta_path)
+            self._row_meta_paths[row_id] = str(pair.meta_path)
             self._tree.insert(
                 "",
                 "end",
                 iid=row_id,
-                values=(_STATUS_QUEUED, str(pair.meta_path), str(pair.data_path), site),
+                values=(_STATUS_QUEUED, pair.meta_path.name, pair.data_path.name, site),
             )
         except SigMFPairingError as exc:
+            self._row_meta_paths[row_id] = str(meta_path)
             self._tree.insert(
                 "",
                 "end",
                 iid=row_id,
-                values=(f"{_STATUS_ERROR} {exc}", str(meta_path), "(missing)", site),
+                values=(f"{_STATUS_ERROR} {exc}", meta_path.name, "(missing)", site),
             )
             self._row_detail[row_id] = str(exc)
 
@@ -472,6 +476,7 @@ class IngestTab(ttk.Frame):
         for iid in self._tree.get_children(""):
             self._tree.delete(iid)
         self._row_detail.clear()
+        self._row_meta_paths.clear()
 
     # ---- ingest -----------------------------------------------------------
 
@@ -527,7 +532,9 @@ class IngestTab(ttk.Frame):
 
         items: list[WorkItem] = []
         for iid in queued_rows:
-            meta = self._tree.set(iid, "meta")
+            meta = self._row_meta_paths.get(iid)
+            if meta is None:
+                continue
             items.append(WorkItem(row_id=iid, meta_path=meta, site=site))
 
         self._set_controls_running(True)
@@ -857,7 +864,7 @@ class App(tk.Tk):
     def __init__(self, db_path: str | Path | None = None) -> None:
         super().__init__()
         self.title("TrackTune Signals DB")
-        self.geometry("1000x650")
+        self.geometry("2000x1300")
 
         resolved = Path(db_path) if db_path else Path(DEFAULT_DB_PATH)
         self.db_path_var = tk.StringVar(value=str(resolved))
@@ -865,8 +872,17 @@ class App(tk.Tk):
         # Ensure the DB exists and has the schema (idempotent).
         init_db(db_path=resolved)
 
+        self._configure_style()
         self._build_header()
         self._build_notebook()
+
+    def _configure_style(self) -> None:
+        # Treeview's default rowheight is 20 px, which crops taller system fonts
+        # (common on Linux with larger DPI). Size rows from the actual font.
+        font = tkfont.nametofont("TkDefaultFont")
+        row_height = max(20, font.metrics("linespace") + 4)
+        style = ttk.Style(self)
+        style.configure("Treeview", rowheight=row_height)
 
     # --- widget construction ------------------------------------------------
 
