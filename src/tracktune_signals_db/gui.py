@@ -16,7 +16,7 @@ from tkinter import filedialog, messagebox
 from .db import DEFAULT_DB_PATH, get_connection, init_db
 import uuid
 
-from .ingest import ScanParams
+from .ingest import ScanParams, ingest_capture
 from .locations import Location, add_location, list_locations
 from .pairing import SigMFPairingError, iter_meta_files, resolve_pair
 
@@ -255,6 +255,15 @@ def _show_scrollable_dialog(parent: tk.Misc, *, title: str, body: str) -> None:
     ttk.Button(top, text="Close", command=top.destroy).pack(pady=8)
 
 
+def _format_scan_info(info: dict) -> str:
+    if not info:
+        return "(no scan_info)"
+    lines = []
+    for k, v in info.items():
+        lines.append(f"{k}: {v}")
+    return "\n".join(lines)
+
+
 class IngestTab(ttk.Frame):
     """Ingest tab: racetrack picker, file/folder selection, queue, advanced
     scan parameters, live log."""
@@ -448,10 +457,136 @@ class IngestTab(ttk.Frame):
             self._tree.delete(iid)
         self._row_detail.clear()
 
-    # ---- ingest (stub until Task 8) ---------------------------------------
+    # ---- ingest -----------------------------------------------------------
+
+    def _build_scan_params(self) -> ScanParams:
+        defaults = ScanParams()
+        kwargs = {}
+        for name, var in self._adv_vars.items():
+            raw = var.get().strip()
+            if not raw:
+                kwargs[name] = getattr(defaults, name)
+                continue
+            target_type = type(getattr(defaults, name))
+            try:
+                kwargs[name] = target_type(raw)
+            except ValueError as exc:
+                raise ValueError(f"Invalid {name}: {raw!r} ({exc})") from exc
+        return ScanParams(**kwargs)
 
     def _on_ingest_clicked(self) -> None:
-        messagebox.showinfo("Not yet wired", "Worker wiring lands in Task 8.")
+        if self._worker is not None and self._worker.is_alive():
+            return
+
+        site = self._site_var.get().strip()
+        if not site:
+            messagebox.showwarning("Select a racetrack", "Choose a racetrack first.")
+            return
+
+        queued_rows = [
+            iid
+            for iid in self._tree.get_children("")
+            if self._tree.set(iid, "status") == _STATUS_QUEUED
+        ]
+        if not queued_rows:
+            messagebox.showinfo("Empty queue", "Nothing to ingest — add files first.")
+            return
+
+        try:
+            scan = self._build_scan_params()
+        except ValueError as exc:
+            messagebox.showerror("Invalid scan parameters", str(exc))
+            return
+
+        items: list[WorkItem] = []
+        for iid in queued_rows:
+            meta = self._tree.set(iid, "meta")
+            items.append(WorkItem(row_id=iid, meta_path=meta, site=site))
+
+        self._set_controls_running(True)
+        self._log_line(
+            f"Ingest started: {len(items)} file(s) → {site} "
+            f"(threshold={scan.scan_threshold_dbfs}, min_hits={scan.scan_min_hits})"
+        )
+
+        self._events = queue.Queue()
+        self._worker = IngestWorker(
+            items=items,
+            ingest_fn=ingest_capture,
+            event_queue=self._events,
+            scan=scan,
+            db_path=self.app.db_path_var.get(),
+        )
+        self._worker.start()
+        self.after(100, self._drain_events)
+
+    def _set_controls_running(self, running: bool) -> None:
+        state = ("disabled" if running else "!disabled",)
+        self._clear_btn.state(state)
+        if running:
+            self._ingest_btn.configure(text="Cancel remaining", command=self._on_cancel)
+        else:
+            self._ingest_btn.configure(text="▶ Ingest", command=self._on_ingest_clicked)
+
+    def _on_cancel(self) -> None:
+        if self._worker is not None:
+            self._worker.cancel()
+            self._log_line("Cancel requested — current file will finish first.")
+
+    def _drain_events(self) -> None:
+        try:
+            while True:
+                evt = self._events.get_nowait()
+                self._apply_event(evt)
+        except queue.Empty:
+            pass
+
+        if self._worker is not None and self._worker.is_alive():
+            self.after(100, self._drain_events)
+        else:
+            # Final drain after the thread exits (events may still be in the queue).
+            try:
+                while True:
+                    self._apply_event(self._events.get_nowait())
+            except queue.Empty:
+                pass
+
+    def _apply_event(self, evt) -> None:
+        if isinstance(evt, ItemStarted):
+            self._tree.set(evt.row_id, "status", _STATUS_SCANNING)
+            meta = self._tree.set(evt.row_id, "meta")
+            self._log_line(f"scanning {Path(meta).name}")
+        elif isinstance(evt, ItemDone):
+            label = f"{_STATUS_DONE} {evt.channels_detected} ch"
+            self._tree.set(evt.row_id, "status", label)
+            self._row_detail[evt.row_id] = _format_scan_info(evt.scan_info)
+            meta = self._tree.set(evt.row_id, "meta")
+            self._log_line(
+                f"{Path(meta).name}: {evt.channels_detected} channels"
+            )
+        elif isinstance(evt, ItemError):
+            short = evt.message.splitlines()[0] if evt.message else "error"
+            self._tree.set(evt.row_id, "status", f"{_STATUS_ERROR} {short[:60]}")
+            self._row_detail[evt.row_id] = evt.message
+            meta = self._tree.set(evt.row_id, "meta")
+            self._log_line(f"ERROR {Path(meta).name}: {short}")
+        elif isinstance(evt, QueueFinished):
+            self._log_line(
+                f"Finished: {evt.ok} ok, {evt.errors} errors, "
+                f"{evt.total} processed."
+            )
+            self._set_controls_running(False)
+            self._worker = None
+            self.app.on_ingest_finished(evt)
+
+    def _log_line(self, text: str) -> None:
+        import datetime as _dt
+
+        ts = _dt.datetime.now().strftime("%H:%M:%S")
+        self._log.configure(state="normal")
+        self._log.insert("end", f"[{ts}] {text}\n")
+        self._log.see("end")
+        self._log.configure(state="disabled")
 
     # ---- row detail modal -------------------------------------------------
 

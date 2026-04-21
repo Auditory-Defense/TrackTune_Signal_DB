@@ -1226,7 +1226,7 @@ git commit -m "feat(gui): build IngestTab widgets (pickers, queue, advanced, log
 **Files:**
 - Modify: `src/tracktune_signals_db/gui.py`
 
-- [ ] **Step 1: Add `ingest_capture` import and a `_build_scan_params` helper**
+- [x] **Step 1: Add `ingest_capture` import and a `_build_scan_params` helper**
 
 Near the other `from .` imports in `gui.py`, add:
 
@@ -1253,7 +1253,7 @@ In `IngestTab`, add this helper method:
         return ScanParams(**kwargs)
 ```
 
-- [ ] **Step 2: Replace `_on_ingest_clicked` with the real implementation**
+- [x] **Step 2: Replace `_on_ingest_clicked` with the real implementation**
 
 In `IngestTab`, replace the stub:
 
@@ -1312,7 +1312,7 @@ with:
         self.after(100, self._drain_events)
 ```
 
-- [ ] **Step 3: Add the event-drain and helpers**
+- [x] **Step 3: Add the event-drain and helpers**
 
 Append to `IngestTab`:
 
@@ -1398,7 +1398,7 @@ def _format_scan_info(info: dict) -> str:
     return "\n".join(lines)
 ```
 
-- [ ] **Step 4: Verify all existing tests still pass**
+- [x] **Step 4: Verify all existing tests still pass**
 
 ```bash
 pytest -v
@@ -1419,7 +1419,7 @@ tracktune-db-gui --db /tmp/tt_gui_manual.db
 5. Click **▶ Ingest** again → remaining rows process.
 6. Double-click a `✓` row → detail modal with scan_info.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py
