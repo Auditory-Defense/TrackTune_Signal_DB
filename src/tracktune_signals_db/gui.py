@@ -600,12 +600,22 @@ class IngestTab(ttk.Frame):
             messagebox.showwarning("Select a racetrack", "Choose a racetrack first.")
             return
 
-        queued_rows = [
-            iid
-            for iid in self._tree.get_children("")
-            if self._tree.set(iid, "status") == _STATUS_QUEUED
-        ]
-        if not queued_rows:
+        # Pick up anything that isn't already a successful ✓ landing:
+        # fresh ⋯ queued rows, any orphan ⟳ scanning rows, and ✗ error
+        # rows get requeued so the Ingest button doubles as "retry errors".
+        pending_iids: list[str] = []
+        retried = 0
+        for iid in self._tree.get_children(""):
+            status = self._tree.set(iid, "status")
+            if status.startswith(_STATUS_DONE):
+                continue
+            if status.startswith(_STATUS_ERROR):
+                retried += 1
+                self._row_detail.pop(iid, None)
+            self._tree.set(iid, "status", _STATUS_QUEUED)
+            pending_iids.append(iid)
+
+        if not pending_iids:
             messagebox.showinfo("Empty queue", "Nothing to ingest — add files first.")
             return
 
@@ -627,15 +637,16 @@ class IngestTab(ttk.Frame):
             return
 
         items: list[WorkItem] = []
-        for iid in queued_rows:
+        for iid in pending_iids:
             meta = self._row_meta_paths.get(iid)
             if meta is None:
                 continue
             items.append(WorkItem(row_id=iid, meta_path=meta, site=site))
 
         self._set_controls_running(True)
+        retry_note = f", {retried} retry" if retried else ""
         self._log_line(
-            f"Ingest started: {len(items)} file(s) → {site} "
+            f"Ingest started: {len(items)} file(s) → {site}{retry_note} "
             f"(threshold={scan.scan_threshold_dbfs}, min_hits={scan.scan_min_hits})"
         )
 
