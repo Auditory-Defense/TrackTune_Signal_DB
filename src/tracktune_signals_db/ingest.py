@@ -104,11 +104,20 @@ def _capture_row(pair: SigMFPair, scan_iq_mod: Any) -> dict:
     )
     label = global_node.get("core:description") or pair.meta_path.stem
 
+    # Duration: prefer the explicit da_demod vendor field, else derive from
+    # complex_samples / sample_rate. Leaves None if neither is computable.
+    duration_sec = global_node.get("da_demod:duration_sec")
+    if duration_sec is None:
+        complex_samples = global_node.get("da_demod:complex_samples")
+        if complex_samples and sample_rate:
+            duration_sec = float(complex_samples) / float(sample_rate)
+
     return {
         "id": _capture_id(pair),
         "timestamp": timestamp,
         "center_freq_mhz": center_hz / 1_000_000.0 if center_hz else None,
         "sample_rate_msps": (float(sample_rate) / 1_000_000.0) if sample_rate else None,
+        "duration_sec": duration_sec,
         "rx_gain_db": global_node.get("da_demod:rx_gain_db"),
         "label": label,
         "iq_file": str(pair.data_path),
@@ -175,14 +184,15 @@ def ingest_capture(
             """
             INSERT INTO captures (
                 id, location_id, timestamp, label, center_freq_mhz,
-                sample_rate_msps, rx_gain_db, iq_file, meta_file
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                sample_rate_msps, duration_sec, rx_gain_db, iq_file, meta_file
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 location_id      = excluded.location_id,
                 timestamp        = excluded.timestamp,
                 label            = excluded.label,
                 center_freq_mhz  = excluded.center_freq_mhz,
                 sample_rate_msps = excluded.sample_rate_msps,
+                duration_sec     = excluded.duration_sec,
                 rx_gain_db       = excluded.rx_gain_db,
                 iq_file          = excluded.iq_file,
                 meta_file        = excluded.meta_file
@@ -190,7 +200,8 @@ def ingest_capture(
             (
                 cap["id"], location_id, cap["timestamp"], cap["label"],
                 cap["center_freq_mhz"], cap["sample_rate_msps"],
-                cap["rx_gain_db"], cap["iq_file"], cap["meta_file"],
+                cap["duration_sec"], cap["rx_gain_db"],
+                cap["iq_file"], cap["meta_file"],
             ),
         )
 
