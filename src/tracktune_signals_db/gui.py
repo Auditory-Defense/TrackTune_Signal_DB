@@ -302,13 +302,17 @@ class IngestTab(ttk.Frame):
 
     def _build(self) -> None:
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
-        self.rowconfigure(5, weight=1)
+        self.rowconfigure(4, weight=1)
 
         self._build_site_row()
         self._build_action_row()
-        self._build_queue_table()
         self._build_advanced_pane()
+
+        # Queue and log share a vertical paned window so the user can drag
+        # the sash to trade vertical space between them.
+        self._paned = ttk.PanedWindow(self, orient="vertical")
+        self._paned.grid(row=4, column=0, sticky="nsew", pady=(8, 0))
+        self._build_queue_table()
         self._build_log_pane()
 
     def _build_site_row(self) -> None:
@@ -340,9 +344,12 @@ class IngestTab(ttk.Frame):
         self._ingest_btn.pack(side="right")
 
     def _build_queue_table(self) -> None:
+        frame = ttk.Frame(self._paned)
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
         cols = ("status", "meta", "data", "site")
-        self._tree = ttk.Treeview(self, columns=cols, show="headings", height=10)
-        self._tree.grid(row=2, column=0, sticky="nsew")
+        self._tree = ttk.Treeview(frame, columns=cols, show="headings", height=10)
+        self._tree.grid(row=0, column=0, sticky="nsew")
         self._tree.heading("status", text="Status")
         self._tree.heading("meta", text="Meta file")
         self._tree.heading("data", text="Data file")
@@ -352,12 +359,16 @@ class IngestTab(ttk.Frame):
         self._tree.column("data", width=320, anchor="w")
         self._tree.column("site", width=140, anchor="w")
         self._tree.bind("<Double-1>", self._on_row_double_click)
+        sb = ttk.Scrollbar(frame, orient="vertical", command=self._tree.yview)
+        sb.grid(row=0, column=1, sticky="ns")
+        self._tree.configure(yscrollcommand=sb.set)
+        self._paned.add(frame, weight=3)
 
     def _build_advanced_pane(self) -> None:
         self._adv_toggle = ttk.Button(
             self, text="▸ Advanced scan parameters", command=self._toggle_advanced
         )
-        self._adv_toggle.grid(row=3, column=0, sticky="w", pady=(8, 0))
+        self._adv_toggle.grid(row=2, column=0, sticky="w", pady=(8, 0))
 
         self._adv_frame = ttk.Labelframe(self, text="Advanced")
         # Initially hidden.
@@ -385,8 +396,7 @@ class IngestTab(ttk.Frame):
         ).grid(row=len(specs), column=1, sticky="w", padx=4, pady=4)
 
     def _build_log_pane(self) -> None:
-        frm = ttk.Labelframe(self, text="Log")
-        frm.grid(row=5, column=0, sticky="nsew", pady=(8, 0))
+        frm = ttk.Labelframe(self._paned, text="Log")
         frm.columnconfigure(0, weight=1)
         frm.rowconfigure(0, weight=1)
         self._log = tk.Text(frm, height=8, state="disabled", wrap="none")
@@ -394,6 +404,7 @@ class IngestTab(ttk.Frame):
         sb = ttk.Scrollbar(frm, orient="vertical", command=self._log.yview)
         sb.grid(row=0, column=1, sticky="ns")
         self._log.configure(yscrollcommand=sb.set)
+        self._paned.add(frm, weight=1)
 
     # ---- state helpers ----------------------------------------------------
 
@@ -414,7 +425,7 @@ class IngestTab(ttk.Frame):
             self._adv_frame.grid_remove()
             self._adv_toggle.configure(text="▸ Advanced scan parameters")
         else:
-            self._adv_frame.grid(row=4, column=0, sticky="ew", pady=(4, 0))
+            self._adv_frame.grid(row=3, column=0, sticky="ew", pady=(4, 0))
             self._adv_toggle.configure(text="▾ Advanced scan parameters")
         self._advanced_visible = not self._advanced_visible
 
