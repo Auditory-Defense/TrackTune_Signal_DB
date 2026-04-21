@@ -70,8 +70,8 @@ def _load_scan_iq():
 @dataclass(frozen=True)
 class ScanParams:
     scan_window_sec: float = 0.25
-    scan_windows: int = 6
-    scan_threshold_dbfs: float = -45.0
+    scan_windows: int = 0  # 0 = auto: tile the entire file (1 window per window-sized chunk)
+    scan_threshold_dbfs: float = -60
     scan_min_separation_hz: float = 10_000.0
     scan_min_hits: int = 2
     max_channels: int = 16

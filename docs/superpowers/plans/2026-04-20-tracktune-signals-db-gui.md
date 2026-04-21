@@ -1201,7 +1201,7 @@ pytest -v
 
 Expected: all previous tests still pass (13 passed).
 
-- [ ] **Step 3: Manual check — pickers and queue display**
+- [x] **Step 3: Manual check — pickers and queue display**
 
 ```bash
 tracktune-db-gui --db /tmp/tt_gui_smoke.db
@@ -1406,7 +1406,7 @@ pytest -v
 
 Expected: 13 passed.
 
-- [ ] **Step 5: Manual end-to-end ingest check**
+- [x] **Step 5: Manual end-to-end ingest check**
 
 ```bash
 tracktune-db-gui --db /tmp/tt_gui_manual.db
@@ -1664,7 +1664,7 @@ pytest -v
 
 Expected: 13 passed.
 
-- [ ] **Step 3: Manual check — browse shows what was ingested**
+- [x] **Step 3: Manual check — browse shows what was ingested**
 
 ```bash
 tracktune-db-gui --db /tmp/tt_gui_manual.db  # same DB from Task 8

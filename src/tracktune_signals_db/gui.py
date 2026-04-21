@@ -447,15 +447,15 @@ class IngestTab(ttk.Frame):
         defaults = ScanParams()
         self._adv_vars: dict[str, tk.StringVar] = {}
         specs = [
-            ("scan_window_sec", defaults.scan_window_sec),
-            ("scan_windows", defaults.scan_windows),
-            ("scan_threshold_dbfs", defaults.scan_threshold_dbfs),
-            ("scan_min_separation_hz", defaults.scan_min_separation_hz),
-            ("scan_min_hits", defaults.scan_min_hits),
-            ("max_channels", defaults.max_channels),
+            ("scan_window_sec", "scan_window_sec", defaults.scan_window_sec),
+            ("scan_windows", "scan_windows (0 = full file)", defaults.scan_windows),
+            ("scan_threshold_dbfs", "scan_threshold_dbfs", defaults.scan_threshold_dbfs),
+            ("scan_min_separation_hz", "scan_min_separation_hz", defaults.scan_min_separation_hz),
+            ("scan_min_hits", "scan_min_hits", defaults.scan_min_hits),
+            ("max_channels", "max_channels", defaults.max_channels),
         ]
-        for i, (name, default) in enumerate(specs):
-            ttk.Label(self._adv_frame, text=name).grid(
+        for i, (name, label, default) in enumerate(specs):
+            ttk.Label(self._adv_frame, text=label).grid(
                 row=i, column=0, sticky="e", padx=4, pady=2
             )
             var = tk.StringVar(value=str(default))

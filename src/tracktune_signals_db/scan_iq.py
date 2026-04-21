@@ -334,8 +334,8 @@ def _scan_sigmf_iq_channels(
 
     if scan_window_sec <= 0.0:
         raise ValueError("--scan-window-sec must be > 0")
-    if scan_windows < 1:
-        raise ValueError("--scan-windows must be >= 1")
+    # scan_windows <= 0 is reinterpreted as "tile the entire file" further
+    # down, once window_complex_samples and total_complex_samples are known.
     if scan_min_hits < 1:
         raise ValueError("--scan-min-hits must be >= 1")
 
@@ -349,6 +349,15 @@ def _scan_sigmf_iq_channels(
     if window_complex_samples < 1024:
         raise ValueError("--scan-window-sec is too small for offline scan at this sample rate")
     window_complex_samples = min(window_complex_samples, total_complex_samples, 131072)
+
+    # scan_windows <= 0 means "tile the entire file": pick enough windows to
+    # cover every sample at least once (ceil(total/W)). Users who want a
+    # cheaper sparse scan pass an explicit positive integer.
+    if scan_windows <= 0:
+        scan_windows = max(
+            1,
+            (total_complex_samples + window_complex_samples - 1) // window_complex_samples,
+        )
 
     starts = _choose_window_starts(total_complex_samples, window_complex_samples, scan_windows)
     window_peak_sets: list[tuple[int, list[dict[str, float]]]] = []
