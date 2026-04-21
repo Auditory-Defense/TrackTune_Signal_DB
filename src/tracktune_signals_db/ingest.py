@@ -97,8 +97,10 @@ def _capture_row(pair: SigMFPair, scan_iq_mod: Any) -> dict:
     center_hz = scan_iq_mod._extract_center_freq_hz(meta)
     sample_rate = global_node.get("core:sample_rate")
 
-    timestamp = first_cap.get("core:datetime") or global_node.get(
-        "da_demod:capture_started_utc"
+    timestamp = (
+        first_cap.get("core:datetime")
+        or global_node.get("core:datetime")
+        or global_node.get("da_demod:capture_started_utc")
     )
     label = global_node.get("core:description") or pair.meta_path.stem
 
