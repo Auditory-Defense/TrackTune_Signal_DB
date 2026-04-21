@@ -303,7 +303,7 @@ class IngestTab(ttk.Frame):
     def _build(self) -> None:
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
-        self.rowconfigure(4, weight=1)
+        self.rowconfigure(5, weight=1)
 
         self._build_site_row()
         self._build_action_row()
@@ -386,7 +386,7 @@ class IngestTab(ttk.Frame):
 
     def _build_log_pane(self) -> None:
         frm = ttk.Labelframe(self, text="Log")
-        frm.grid(row=4, column=0, sticky="nsew", pady=(8, 0))
+        frm.grid(row=5, column=0, sticky="nsew", pady=(8, 0))
         frm.columnconfigure(0, weight=1)
         frm.rowconfigure(0, weight=1)
         self._log = tk.Text(frm, height=8, state="disabled", wrap="none")
@@ -414,7 +414,7 @@ class IngestTab(ttk.Frame):
             self._adv_frame.grid_remove()
             self._adv_toggle.configure(text="▸ Advanced scan parameters")
         else:
-            self._adv_frame.grid(row=3, column=0, sticky="ew", pady=(4, 0))
+            self._adv_frame.grid(row=4, column=0, sticky="ew", pady=(4, 0))
             self._adv_toggle.configure(text="▾ Advanced scan parameters")
         self._advanced_visible = not self._advanced_visible
 
