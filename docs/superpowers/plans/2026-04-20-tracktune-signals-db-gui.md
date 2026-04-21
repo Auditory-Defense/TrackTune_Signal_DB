@@ -346,7 +346,7 @@ git commit -m "feat(gui): add progress event dataclasses"
 
 This is the most-testable piece of the GUI: a threaded serial drain that calls `ingest_capture()` per item and emits events. Injecting `ingest_fn` through the constructor means tests never need real SigMF files.
 
-- [ ] **Step 1: Append three worker tests**
+- [x] **Step 1: Append three worker tests**
 
 Append to `tests/test_ingest_worker.py`:
 
@@ -458,7 +458,7 @@ def test_worker_respects_cancel_between_items():
     assert evts[-1].total == 1  # only one completed before cancel
 ```
 
-- [ ] **Step 2: Run the new tests to verify they fail**
+- [x] **Step 2: Run the new tests to verify they fail**
 
 ```bash
 pytest tests/test_ingest_worker.py -v
@@ -466,7 +466,7 @@ pytest tests/test_ingest_worker.py -v
 
 Expected: `ImportError: cannot import name 'IngestWorker'`.
 
-- [ ] **Step 3: Implement `WorkItem` and `IngestWorker`**
+- [x] **Step 3: Implement `WorkItem` and `IngestWorker`**
 
 In `src/tracktune_signals_db/gui.py`, add these imports to the existing import block:
 
@@ -571,7 +571,7 @@ class IngestWorker(threading.Thread):
         self._events.put(QueueFinished(total=total, ok=ok, errors=errors))
 ```
 
-- [ ] **Step 4: Run the worker tests to verify they pass**
+- [x] **Step 4: Run the worker tests to verify they pass**
 
 ```bash
 pytest tests/test_ingest_worker.py -v
@@ -579,7 +579,7 @@ pytest tests/test_ingest_worker.py -v
 
 Expected: `7 passed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py tests/test_ingest_worker.py
