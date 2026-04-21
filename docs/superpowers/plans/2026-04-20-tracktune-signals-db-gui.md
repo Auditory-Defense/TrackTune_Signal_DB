@@ -1435,7 +1435,7 @@ git commit -m "feat(gui): wire IngestTab to IngestWorker with live progress"
 
 The worker catches all exceptions per-item, but `ingest_capture` calls `_load_scan_iq()` at module import which raises `FileNotFoundError` if `scan_iq.py` isn't on disk. That's a global failure — every item errors with the same message. Detect and short-circuit with a clear dialog.
 
-- [ ] **Step 1: Pre-flight scan_iq check before dispatching the worker**
+- [x] **Step 1: Pre-flight scan_iq check before dispatching the worker**
 
 In `_on_ingest_clicked`, immediately after the `scan = self._build_scan_params()` block and before building `items`, insert:
 
@@ -1456,7 +1456,7 @@ In `_on_ingest_clicked`, immediately after the `scan = self._build_scan_params()
 
 Run the GUI, queue a file, click Ingest. Confirm the error dialog appears with the path hint and the queue rows stay `⋯ queued`. Restore `scan_iq.py` when done.
 
-- [ ] **Step 3: Run all tests**
+- [x] **Step 3: Run all tests**
 
 ```bash
 pytest -v
@@ -1464,7 +1464,7 @@ pytest -v
 
 Expected: 13 passed.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py

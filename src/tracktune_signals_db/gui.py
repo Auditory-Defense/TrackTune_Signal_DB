@@ -498,6 +498,17 @@ class IngestTab(ttk.Frame):
             messagebox.showerror("Invalid scan parameters", str(exc))
             return
 
+        try:
+            from .ingest import _locate_scan_iq  # private helper; dry-run the lookup
+            _locate_scan_iq()
+        except FileNotFoundError as exc:
+            messagebox.showerror(
+                "scan_iq.py not found",
+                f"{exc}\n\nSet the TRACKTUNE_SCAN_IQ_PATH environment variable "
+                f"to the absolute path of scan_iq.py, then restart the GUI.",
+            )
+            return
+
         items: list[WorkItem] = []
         for iid in queued_rows:
             meta = self._tree.set(iid, "meta")
