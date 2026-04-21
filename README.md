@@ -111,6 +111,31 @@ for row in list_interferers(site="Kern Raceway"):
     print(row["capture_id"], row["rf_freq_mhz"])
 ```
 
+## GUI
+
+For users who prefer not to touch the CLI, a small Tkinter GUI covers the two
+most common workflows — ingesting SigMF captures and browsing what's in the
+database.
+
+```bash
+# Linux only (Tk isn't bundled with system python):
+sudo apt install -y python3-tk
+
+tracktune-db-gui                  # uses $TRACKTUNE_DB_PATH or ./tracktune_signals.db
+tracktune-db-gui --db path/to.db  # explicit
+```
+
+The window has two tabs:
+
+- **Ingest** — pick a racetrack, add a file or folder, watch each SigMF
+  meta/data pair move from `⋯ queued` → `⟳ scanning` → `✓ N channels`.
+  Scan parameters live in a collapsible "Advanced" pane.
+- **Browse** — filter by racetrack; click a capture to see its detected
+  channels. Refreshes automatically when an ingest batch finishes.
+
+The GUI is a thin layer over the same `ingest_capture()` / `list_locations()`
+API the CLI uses — every ingest is identical to `tracktune-db ingest …`.
+
 ## Contributing
 
 1. Fork / clone.

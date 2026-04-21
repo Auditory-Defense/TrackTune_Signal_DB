@@ -114,6 +114,24 @@ Override a non-standard data-file location with `--iq-data`.
 
 For weak captures try `--scan-threshold-dbfs -55 --scan-min-hits 3`.
 
+### GUI
+
+Alternative to `ingest` / `ingest-dir`:
+
+```bash
+tracktune-db-gui --db $TRACKTUNE_DB_PATH
+```
+
+1. Pick a racetrack from the dropdown (use **+ Add racetrack…** if empty).
+2. Click **Add File…** or **Add Folder…** to queue SigMF pairs.
+3. Optionally expand **Advanced scan parameters** to tune `threshold_dbfs`
+   or `min_hits` — same defaults as the CLI.
+4. Click **▶ Ingest**. Rows show live status; `✓` rows store their
+   `scan_info` (double-click to inspect), `✗` rows store the traceback.
+
+Switch to the **Browse** tab to verify what was ingested. The list refreshes
+automatically after each ingest batch.
+
 ---
 
 ## Interferers

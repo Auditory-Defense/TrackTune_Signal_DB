@@ -1802,7 +1802,7 @@ Verify each of:
 6. **Row double-click** → scan_info modal opens on ✓ rows; traceback modal on any ✗ rows.
 7. **Right-click** → Copy capture ID, Open meta file location both work.
 
-- [ ] **Step 2: Append a GUI section to `README.md`**
+- [x] **Step 2: Append a GUI section to `README.md`**
 
 Append to `README.md` (right before `## Contributing`):
 
@@ -1833,7 +1833,7 @@ The GUI is a thin layer over the same `ingest_capture()` / `list_locations()`
 API the CLI uses — every ingest is identical to `tracktune-db ingest …`.
 ````
 
-- [ ] **Step 3: Append a GUI subsection to `USAGE.md`**
+- [x] **Step 3: Append a GUI subsection to `USAGE.md`**
 
 In `USAGE.md`, inside the `## Ingest` section (right after the `### Scanner flags` subsection), append:
 
@@ -1857,7 +1857,7 @@ Switch to the **Browse** tab to verify what was ingested. The list refreshes
 automatically after each ingest batch.
 ````
 
-- [ ] **Step 4: Run the full test suite one last time**
+- [x] **Step 4: Run the full test suite one last time**
 
 ```bash
 pytest -v
@@ -1865,7 +1865,7 @@ pytest -v
 
 Expected: 13 passed.
 
-- [ ] **Step 5: Commit and tag**
+- [x] **Step 5: Commit and tag**
 
 ```bash
 git add README.md USAGE.md
