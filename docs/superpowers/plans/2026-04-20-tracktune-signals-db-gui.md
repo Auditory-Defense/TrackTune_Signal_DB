@@ -929,7 +929,7 @@ git commit -m "feat(gui): add App root window with DB header and notebook shell"
 
 Build the full UI but wire the "Ingest" button to a no-op stub. The worker wiring lands in Task 8.
 
-- [ ] **Step 1: Replace the `IngestTab` stub with the full implementation**
+- [x] **Step 1: Replace the `IngestTab` stub with the full implementation**
 
 In `src/tracktune_signals_db/gui.py`, remove the `IngestTab` stub class and replace it with:
 
@@ -1193,7 +1193,7 @@ def _show_scrollable_dialog(parent: tk.Misc, *, title: str, body: str) -> None:
     ttk.Button(top, text="Close", command=top.destroy).pack(pady=8)
 ```
 
-- [ ] **Step 2: Verify smoke test still passes**
+- [x] **Step 2: Verify smoke test still passes**
 
 ```bash
 pytest -v
@@ -1212,7 +1212,7 @@ tracktune-db-gui --db /tmp/tt_gui_smoke.db
 3. Click **▸ Advanced scan parameters** → pane expands with 6 fields pre-filled. Click **Reset defaults** → values don't change (they already match). Close pane with the `▾` toggle.
 4. Click **▶ Ingest** → see the "Not yet wired" messagebox.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py

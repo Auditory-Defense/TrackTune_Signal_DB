@@ -14,6 +14,17 @@ from typing import Any, Callable
 from tkinter import filedialog, messagebox
 
 from .db import DEFAULT_DB_PATH, get_connection, init_db
+import uuid
+
+from .ingest import ScanParams
+from .locations import Location, add_location, list_locations
+from .pairing import SigMFPairingError, iter_meta_files, resolve_pair
+
+
+_STATUS_QUEUED = "⋯ queued"
+_STATUS_SCANNING = "⟳ scanning"
+_STATUS_DONE = "✓"
+_STATUS_ERROR = "✗"
 
 
 # ---------------------------------------------------------------------------
@@ -227,15 +238,247 @@ class AddLocationDialog(tk.Toplevel):
         self.destroy()
 
 
+def _show_scrollable_dialog(parent: tk.Misc, *, title: str, body: str) -> None:
+    top = tk.Toplevel(parent)
+    top.title(title)
+    top.transient(parent)
+    top.geometry("720x420")
+    frm = ttk.Frame(top, padding=8)
+    frm.pack(fill="both", expand=True)
+    txt = tk.Text(frm, wrap="none")
+    txt.insert("1.0", body)
+    txt.configure(state="disabled")
+    txt.pack(side="left", fill="both", expand=True)
+    sb = ttk.Scrollbar(frm, orient="vertical", command=txt.yview)
+    sb.pack(side="right", fill="y")
+    txt.configure(yscrollcommand=sb.set)
+    ttk.Button(top, text="Close", command=top.destroy).pack(pady=8)
+
+
 class IngestTab(ttk.Frame):
-    """Ingest tab — stub, filled in by Task 7."""
+    """Ingest tab: racetrack picker, file/folder selection, queue, advanced
+    scan parameters, live log."""
 
     def __init__(self, parent, *, app: "App") -> None:
         super().__init__(parent)
         self.app = app
+        self._advanced_visible = False
+        self._worker = None  # type: ignore[var-annotated]
+        self._events: queue.Queue = queue.Queue()
+        # row_id -> raw scan_info / error traceback for the detail modal
+        self._row_detail: dict[str, str] = {}
+
+        self._build()
+        self._refresh_sites()
+
+    # ---- construction -----------------------------------------------------
+
+    def _build(self) -> None:
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(2, weight=1)
+        self.rowconfigure(4, weight=1)
+
+        self._build_site_row()
+        self._build_action_row()
+        self._build_queue_table()
+        self._build_advanced_pane()
+        self._build_log_pane()
+
+    def _build_site_row(self) -> None:
+        row = ttk.Frame(self)
+        row.grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        ttk.Label(row, text="Racetrack:").pack(side="left")
+        self._site_var = tk.StringVar()
+        self._site_combo = ttk.Combobox(
+            row, textvariable=self._site_var, state="readonly", width=30
+        )
+        self._site_combo.pack(side="left", padx=6)
+        ttk.Button(row, text="+ Add racetrack…", command=self._on_add_racetrack).pack(
+            side="left", padx=6
+        )
+
+    def _build_action_row(self) -> None:
+        row = ttk.Frame(self)
+        row.grid(row=1, column=0, sticky="ew", pady=(0, 8))
+        ttk.Button(row, text="Add File…", command=self._on_add_file).pack(side="left")
+        ttk.Button(row, text="Add Folder…", command=self._on_add_folder).pack(
+            side="left", padx=6
+        )
+        self._clear_btn = ttk.Button(row, text="Clear queue", command=self._on_clear)
+        self._clear_btn.pack(side="left", padx=6)
+
+        self._ingest_btn = ttk.Button(
+            row, text="▶ Ingest", command=self._on_ingest_clicked
+        )
+        self._ingest_btn.pack(side="right")
+
+    def _build_queue_table(self) -> None:
+        cols = ("status", "meta", "data", "site")
+        self._tree = ttk.Treeview(self, columns=cols, show="headings", height=10)
+        self._tree.grid(row=2, column=0, sticky="nsew")
+        self._tree.heading("status", text="Status")
+        self._tree.heading("meta", text="Meta file")
+        self._tree.heading("data", text="Data file")
+        self._tree.heading("site", text="Site")
+        self._tree.column("status", width=110, anchor="w")
+        self._tree.column("meta", width=320, anchor="w")
+        self._tree.column("data", width=320, anchor="w")
+        self._tree.column("site", width=140, anchor="w")
+        self._tree.bind("<Double-1>", self._on_row_double_click)
+
+    def _build_advanced_pane(self) -> None:
+        self._adv_toggle = ttk.Button(
+            self, text="▸ Advanced scan parameters", command=self._toggle_advanced
+        )
+        self._adv_toggle.grid(row=3, column=0, sticky="w", pady=(8, 0))
+
+        self._adv_frame = ttk.Labelframe(self, text="Advanced")
+        # Initially hidden.
+        defaults = ScanParams()
+        self._adv_vars: dict[str, tk.StringVar] = {}
+        specs = [
+            ("scan_window_sec", defaults.scan_window_sec),
+            ("scan_windows", defaults.scan_windows),
+            ("scan_threshold_dbfs", defaults.scan_threshold_dbfs),
+            ("scan_min_separation_hz", defaults.scan_min_separation_hz),
+            ("scan_min_hits", defaults.scan_min_hits),
+            ("max_channels", defaults.max_channels),
+        ]
+        for i, (name, default) in enumerate(specs):
+            ttk.Label(self._adv_frame, text=name).grid(
+                row=i, column=0, sticky="e", padx=4, pady=2
+            )
+            var = tk.StringVar(value=str(default))
+            ttk.Entry(self._adv_frame, textvariable=var, width=16).grid(
+                row=i, column=1, sticky="w", padx=4, pady=2
+            )
+            self._adv_vars[name] = var
+        ttk.Button(
+            self._adv_frame, text="Reset defaults", command=self._reset_advanced
+        ).grid(row=len(specs), column=1, sticky="w", padx=4, pady=4)
+
+    def _build_log_pane(self) -> None:
+        frm = ttk.Labelframe(self, text="Log")
+        frm.grid(row=4, column=0, sticky="nsew", pady=(8, 0))
+        frm.columnconfigure(0, weight=1)
+        frm.rowconfigure(0, weight=1)
+        self._log = tk.Text(frm, height=8, state="disabled", wrap="none")
+        self._log.grid(row=0, column=0, sticky="nsew")
+        sb = ttk.Scrollbar(frm, orient="vertical", command=self._log.yview)
+        sb.grid(row=0, column=1, sticky="ns")
+        self._log.configure(yscrollcommand=sb.set)
+
+    # ---- state helpers ----------------------------------------------------
 
     def on_db_changed(self) -> None:
-        pass
+        self._refresh_sites()
+
+    def _refresh_sites(self) -> None:
+        rows = list_locations(db_path=self.app.db_path_var.get())
+        names = [r["name"] for r in rows]
+        self._site_combo["values"] = names
+        if names and not self._site_var.get():
+            self._site_var.set(names[0])
+        elif not names:
+            self._site_var.set("")
+
+    def _toggle_advanced(self) -> None:
+        if self._advanced_visible:
+            self._adv_frame.grid_remove()
+            self._adv_toggle.configure(text="▸ Advanced scan parameters")
+        else:
+            self._adv_frame.grid(row=3, column=0, sticky="ew", pady=(4, 0))
+            self._adv_toggle.configure(text="▾ Advanced scan parameters")
+        self._advanced_visible = not self._advanced_visible
+
+    def _reset_advanced(self) -> None:
+        defaults = ScanParams()
+        for name, var in self._adv_vars.items():
+            var.set(str(getattr(defaults, name)))
+
+    # ---- picker actions ---------------------------------------------------
+
+    def _on_add_file(self) -> None:
+        paths = filedialog.askopenfilenames(
+            title="Select SigMF meta file(s)",
+            filetypes=[("SigMF metadata", "*.sigmf-meta"), ("All files", "*.*")],
+        )
+        if not paths:
+            return
+        for p in paths:
+            self._enqueue_meta(Path(p))
+
+    def _on_add_folder(self) -> None:
+        folder = filedialog.askdirectory(title="Select folder containing SigMF files")
+        if not folder:
+            return
+        metas = iter_meta_files(folder)
+        if not metas:
+            messagebox.showinfo(
+                "No captures found", f"No *.sigmf-meta files under {folder}."
+            )
+            return
+        for m in metas:
+            self._enqueue_meta(m)
+
+    def _enqueue_meta(self, meta_path: Path) -> None:
+        site = self._site_var.get() or ""
+        row_id = uuid.uuid4().hex
+        try:
+            pair = resolve_pair(meta_path)
+            self._tree.insert(
+                "",
+                "end",
+                iid=row_id,
+                values=(_STATUS_QUEUED, str(pair.meta_path), str(pair.data_path), site),
+            )
+        except SigMFPairingError as exc:
+            self._tree.insert(
+                "",
+                "end",
+                iid=row_id,
+                values=(f"{_STATUS_ERROR} {exc}", str(meta_path), "(missing)", site),
+            )
+            self._row_detail[row_id] = str(exc)
+
+    def _on_clear(self) -> None:
+        if self._worker is not None and self._worker.is_alive():
+            return
+        for iid in self._tree.get_children(""):
+            self._tree.delete(iid)
+        self._row_detail.clear()
+
+    # ---- ingest (stub until Task 8) ---------------------------------------
+
+    def _on_ingest_clicked(self) -> None:
+        messagebox.showinfo("Not yet wired", "Worker wiring lands in Task 8.")
+
+    # ---- row detail modal -------------------------------------------------
+
+    def _on_row_double_click(self, _event) -> None:
+        sel = self._tree.selection()
+        if not sel:
+            return
+        row_id = sel[0]
+        body = self._row_detail.get(row_id, "(no details captured)")
+        _show_scrollable_dialog(self, title="Row detail", body=body)
+
+    # ---- add racetrack ----------------------------------------------------
+
+    def _on_add_racetrack(self) -> None:
+        def on_submit(*, name, lat, lon, notes):
+            try:
+                add_location(
+                    Location(name=name, lat=lat, lon=lon, notes=notes),
+                    db_path=self.app.db_path_var.get(),
+                )
+            except Exception as exc:  # noqa: BLE001
+                messagebox.showerror("Could not add racetrack", str(exc))
+                return
+            self._refresh_sites()
+            self._site_var.set(name)
+
+        AddLocationDialog(self, on_submit=on_submit)
 
 
 class BrowseTab(ttk.Frame):
