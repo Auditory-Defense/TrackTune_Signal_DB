@@ -443,8 +443,11 @@ class IngestTab(ttk.Frame):
         )
         if not paths:
             return
+        queued = 0
         for p in paths:
-            self._enqueue_meta(Path(p))
+            if self._enqueue_meta(Path(p)):
+                queued += 1
+        self._log_import_summary(queued, len(paths) - queued)
 
     def _on_add_folder(self) -> None:
         folder = filedialog.askdirectory(title="Select folder containing SigMF files")
@@ -456,30 +459,40 @@ class IngestTab(ttk.Frame):
                 "No captures found", f"No *.sigmf-meta files under {folder}."
             )
             return
+        queued = 0
         for m in metas:
-            self._enqueue_meta(m)
+            if self._enqueue_meta(m):
+                queued += 1
+        self._log_import_summary(queued, len(metas) - queued)
 
-    def _enqueue_meta(self, meta_path: Path) -> None:
-        site = self._site_var.get() or ""
-        row_id = uuid.uuid4().hex
+    def _enqueue_meta(self, meta_path: Path) -> bool:
+        """Queue a meta/data pair. Returns True when a row was added, False
+        when the meta file is an orphan (no resolvable data pair). Caller is
+        responsible for emitting an import summary that counts the skips.
+        """
         try:
             pair = resolve_pair(meta_path)
-            self._row_meta_paths[row_id] = str(pair.meta_path)
-            self._tree.insert(
-                "",
-                "end",
-                iid=row_id,
-                values=(_STATUS_QUEUED, pair.meta_path.name, pair.data_path.name, site),
+        except SigMFPairingError:
+            return False
+        site = self._site_var.get() or ""
+        row_id = uuid.uuid4().hex
+        self._row_meta_paths[row_id] = str(pair.meta_path)
+        self._tree.insert(
+            "",
+            "end",
+            iid=row_id,
+            values=(_STATUS_QUEUED, pair.meta_path.name, pair.data_path.name, site),
+        )
+        return True
+
+    def _log_import_summary(self, queued: int, skipped: int) -> None:
+        if skipped:
+            self._log_line(
+                f"Queued {queued} capture(s); "
+                f"skipped {skipped} orphan meta file(s) (no data pair)."
             )
-        except SigMFPairingError as exc:
-            self._row_meta_paths[row_id] = str(meta_path)
-            self._tree.insert(
-                "",
-                "end",
-                iid=row_id,
-                values=(f"{_STATUS_ERROR} {exc}", meta_path.name, "(missing)", site),
-            )
-            self._row_detail[row_id] = str(exc)
+        else:
+            self._log_line(f"Queued {queued} capture(s).")
 
     def _on_clear(self) -> None:
         if self._worker is not None and self._worker.is_alive():
