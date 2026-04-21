@@ -48,7 +48,7 @@ All file paths below are relative to `/home/apexia/Documents/TrackTune/tracktune
 - Create: `tests/conftest.py`
 - Modify: `pyproject.toml`
 
-- [ ] **Step 1: Create the empty tests package marker**
+- [x] **Step 1: Create the empty tests package marker**
 
 File: `tests/__init__.py`
 
@@ -57,7 +57,7 @@ File: `tests/__init__.py`
 
 (Empty file — zero bytes.)
 
-- [ ] **Step 2: Add pytest as an optional-dependencies group and confirm test discovery**
+- [x] **Step 2: Add pytest as an optional-dependencies group and confirm test discovery**
 
 Modify `pyproject.toml`. Full new contents:
 
@@ -87,7 +87,7 @@ where = ["src"]
 testpaths = ["tests"]
 ```
 
-- [ ] **Step 3: Create shared test fixtures**
+- [x] **Step 3: Create shared test fixtures**
 
 File: `tests/conftest.py`
 
@@ -121,7 +121,7 @@ def seeded_db_path(db_path):
     return db_path
 ```
 
-- [ ] **Step 4: Install test deps and confirm pytest discovers zero tests**
+- [x] **Step 4: Install test deps and confirm pytest discovers zero tests**
 
 ```bash
 pip install -e ".[test]"
@@ -130,7 +130,7 @@ pytest -q
 
 Expected output: `no tests ran` (exit 5 is OK — no tests exist yet).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add tests/__init__.py tests/conftest.py pyproject.toml
