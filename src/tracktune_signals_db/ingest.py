@@ -38,6 +38,10 @@ def _locate_scan_iq() -> Path:
         raise FileNotFoundError(f"{_SCAN_IQ_ENV_VAR}={override!r} is not a file")
 
     here = Path(__file__).resolve()
+    bundled = here.parent / "scan_iq.py"
+    if bundled.is_file():
+        return bundled
+
     for parent in here.parents:
         candidate = parent / "scan_iq.py"
         if candidate.is_file():

@@ -1452,7 +1452,7 @@ In `_on_ingest_clicked`, immediately after the `scan = self._build_scan_params()
             return
 ```
 
-- [ ] **Step 2: Manual check — unset the env var and temporarily move `scan_iq.py` if needed**
+- [x] **Step 2: Manual check — unset the env var and temporarily move `scan_iq.py` if needed**
 
 Run the GUI, queue a file, click Ingest. Confirm the error dialog appears with the path hint and the queue rows stay `⋯ queued`. Restore `scan_iq.py` when done.
 
