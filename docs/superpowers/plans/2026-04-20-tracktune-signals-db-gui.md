@@ -771,7 +771,7 @@ git commit -m "feat(gui): add AddLocationDialog with pure validate() classmethod
 
 No test — this is a pure Tk widget assembly that only makes sense visually. The smoke test in Task 2 keeps verifying the module imports cleanly.
 
-- [ ] **Step 1: Implement the `App` class**
+- [x] **Step 1: Implement the `App` class**
 
 Append to `src/tracktune_signals_db/gui.py` (before `main()`):
 
@@ -850,7 +850,7 @@ class App(tk.Tk):
         self.browse_tab.refresh()
 ```
 
-- [ ] **Step 2: Update `main()` to launch the window**
+- [x] **Step 2: Update `main()` to launch the window**
 
 Replace the existing `main()` at the bottom of the file with:
 
@@ -897,7 +897,7 @@ class BrowseTab(ttk.Frame):
         pass
 ```
 
-- [ ] **Step 3: Verify smoke test still passes and module imports cleanly**
+- [x] **Step 3: Verify smoke test still passes and module imports cleanly**
 
 ```bash
 pytest tests/test_gui_smoke.py tests/test_ingest_worker.py tests/test_add_location_dialog.py -v
@@ -913,7 +913,7 @@ tracktune-db-gui --db /tmp/tt_gui_smoke.db
 
 Expected: a window titled "TrackTune Signals DB" opens with a header row showing the DB path and two empty tabs labelled "Ingest" and "Browse". Close the window (× button) to exit.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py

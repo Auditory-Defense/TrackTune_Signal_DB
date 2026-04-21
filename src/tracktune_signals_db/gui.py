@@ -11,6 +11,10 @@ from pathlib import Path
 from tkinter import ttk
 from typing import Any, Callable
 
+from tkinter import filedialog, messagebox
+
+from .db import DEFAULT_DB_PATH, get_connection, init_db
+
 
 # ---------------------------------------------------------------------------
 # Progress events — emitted by IngestWorker, consumed by IngestTab.
@@ -223,11 +227,106 @@ class AddLocationDialog(tk.Toplevel):
         self.destroy()
 
 
+class IngestTab(ttk.Frame):
+    """Ingest tab — stub, filled in by Task 7."""
+
+    def __init__(self, parent, *, app: "App") -> None:
+        super().__init__(parent)
+        self.app = app
+
+    def on_db_changed(self) -> None:
+        pass
+
+
+class BrowseTab(ttk.Frame):
+    """Browse tab — stub, filled in by Task 10."""
+
+    def __init__(self, parent, *, app: "App") -> None:
+        super().__init__(parent)
+        self.app = app
+
+    def on_db_changed(self) -> None:
+        pass
+
+    def refresh(self) -> None:
+        pass
+
+
+class App(tk.Tk):
+    """Root window: DB path header + notebook with Ingest / Browse tabs."""
+
+    def __init__(self, db_path: str | Path | None = None) -> None:
+        super().__init__()
+        self.title("TrackTune Signals DB")
+        self.geometry("1000x650")
+
+        resolved = Path(db_path) if db_path else Path(DEFAULT_DB_PATH)
+        self.db_path_var = tk.StringVar(value=str(resolved))
+
+        # Ensure the DB exists and has the schema (idempotent).
+        init_db(db_path=resolved)
+
+        self._build_header()
+        self._build_notebook()
+
+    # --- widget construction ------------------------------------------------
+
+    def _build_header(self) -> None:
+        header = ttk.Frame(self, padding=(12, 8))
+        header.pack(side="top", fill="x")
+        ttk.Label(header, text="DB:").pack(side="left")
+        ttk.Label(header, textvariable=self.db_path_var, foreground="#444").pack(
+            side="left", padx=6
+        )
+        ttk.Button(header, text="Change DB…", command=self._on_change_db).pack(
+            side="right"
+        )
+        ttk.Separator(self, orient="horizontal").pack(side="top", fill="x")
+
+    def _build_notebook(self) -> None:
+        self._notebook = ttk.Notebook(self)
+        self._notebook.pack(fill="both", expand=True, padx=12, pady=12)
+
+        self.ingest_tab = IngestTab(self._notebook, app=self)
+        self.browse_tab = BrowseTab(self._notebook, app=self)
+        self._notebook.add(self.ingest_tab, text="Ingest")
+        self._notebook.add(self.browse_tab, text="Browse")
+
+    # --- actions ------------------------------------------------------------
+
+    def _on_change_db(self) -> None:
+        initial = Path(self.db_path_var.get()).parent
+        chosen = filedialog.asksaveasfilename(
+            title="Select or create a tracktune_signals.db",
+            initialdir=str(initial),
+            initialfile="tracktune_signals.db",
+            defaultextension=".db",
+            confirmoverwrite=False,
+        )
+        if not chosen:
+            return
+        try:
+            init_db(db_path=chosen)
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("Invalid DB", f"Could not open {chosen}:\n{exc}")
+            return
+        self.db_path_var.set(chosen)
+        self.ingest_tab.on_db_changed()
+        self.browse_tab.on_db_changed()
+
+    # --- cross-tab signals --------------------------------------------------
+
+    def on_ingest_finished(self, summary: QueueFinished) -> None:
+        """Called by IngestTab when a batch completes — refreshes Browse."""
+        self.browse_tab.refresh()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="tracktune-db-gui")
     parser.add_argument("--db", help="Path to tracktune_signals.db")
     args = parser.parse_args()
-    raise NotImplementedError("GUI not yet wired — implementation in progress.")
+    app = App(db_path=args.db)
+    app.mainloop()
 
 
 if __name__ == "__main__":
