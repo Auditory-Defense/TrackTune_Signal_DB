@@ -255,6 +255,22 @@ def _show_scrollable_dialog(parent: tk.Misc, *, title: str, body: str) -> None:
     ttk.Button(top, text="Close", command=top.destroy).pack(pady=8)
 
 
+import subprocess
+import sys
+
+
+def _open_folder(path: Path) -> None:
+    """Open the OS file manager at ``path`` (cross-platform)."""
+    target = path if path.is_dir() else path.parent
+    if sys.platform.startswith("win"):
+        import os
+        os.startfile(target)  # type: ignore[attr-defined]
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", str(target)])
+    else:
+        subprocess.Popen(["xdg-open", str(target)])
+
+
 def _format_scan_info(info: dict) -> str:
     if not info:
         return "(no scan_info)"
@@ -689,6 +705,14 @@ class BrowseTab(ttk.Frame):
         sb.grid(row=0, column=1, sticky="ns")
         self._cap_tree.configure(yscrollcommand=sb.set)
         self._cap_tree.bind("<<TreeviewSelect>>", self._on_capture_selected)
+        self._cap_tree.bind("<Button-3>", self._on_capture_right_click)
+        self._ctx_menu = tk.Menu(self, tearoff=0)
+        self._ctx_menu.add_command(
+            label="Copy capture ID", command=self._copy_selected_capture_id
+        )
+        self._ctx_menu.add_command(
+            label="Open meta file location", command=self._open_selected_meta_dir
+        )
 
     def _build_channels_table(self) -> None:
         frame = ttk.Labelframe(self, text="Channels")
@@ -798,6 +822,33 @@ class BrowseTab(ttk.Frame):
     def _clear_channels(self) -> None:
         for iid in self._ch_tree.get_children(""):
             self._ch_tree.delete(iid)
+
+    def _on_capture_right_click(self, event) -> None:
+        iid = self._cap_tree.identify_row(event.y)
+        if not iid:
+            return
+        self._cap_tree.selection_set(iid)
+        self._ctx_menu.tk_popup(event.x_root, event.y_root)
+
+    def _copy_selected_capture_id(self) -> None:
+        sel = self._cap_tree.selection()
+        if not sel:
+            return
+        self.clipboard_clear()
+        self.clipboard_append(sel[0])
+
+    def _open_selected_meta_dir(self) -> None:
+        sel = self._cap_tree.selection()
+        if not sel:
+            return
+        with get_connection(self.app.db_path_var.get()) as conn:
+            row = conn.execute(
+                "SELECT meta_file FROM captures WHERE id = ?", (sel[0],)
+            ).fetchone()
+        if row is None or not row["meta_file"]:
+            messagebox.showinfo("No meta path", "Capture has no meta file on record.")
+            return
+        _open_folder(Path(row["meta_file"]))
 
 
 class App(tk.Tk):

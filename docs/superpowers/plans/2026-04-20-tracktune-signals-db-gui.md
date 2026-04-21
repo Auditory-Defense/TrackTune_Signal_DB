@@ -1689,7 +1689,7 @@ git commit -m "feat(gui): implement BrowseTab with captures and channels tables"
 **Files:**
 - Modify: `src/tracktune_signals_db/gui.py`
 
-- [ ] **Step 1: Add the platform-agnostic "open folder" helper**
+- [x] **Step 1: Add the platform-agnostic "open folder" helper**
 
 Append at module scope (near `_show_scrollable_dialog`):
 
@@ -1710,7 +1710,7 @@ def _open_folder(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(target)])
 ```
 
-- [ ] **Step 2: Add the context menu to `BrowseTab`**
+- [x] **Step 2: Add the context menu to `BrowseTab`**
 
 Inside `BrowseTab._build_captures_table`, after `self._cap_tree.bind("<<TreeviewSelect>>", ...)`, add:
 
@@ -1756,7 +1756,7 @@ Then add the handlers to `BrowseTab`:
         _open_folder(Path(row["meta_file"]))
 ```
 
-- [ ] **Step 3: Verify tests still pass**
+- [x] **Step 3: Verify tests still pass**
 
 ```bash
 pytest -v
@@ -1768,7 +1768,7 @@ Expected: 13 passed.
 
 Launch the GUI, right-click a capture row → menu appears. "Copy capture ID" → paste in a terminal to confirm. "Open meta file location" → file manager opens at the capture's folder.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py
