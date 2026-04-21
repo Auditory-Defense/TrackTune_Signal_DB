@@ -219,7 +219,7 @@ git commit -m "feat(gui): add import-safe gui.py skeleton with main() stub"
 
 These are pure data classes consumed by `IngestWorker` and `IngestTab`. Defining them first lets later tests reference them.
 
-- [ ] **Step 1: Write the failing test for event construction**
+- [x] **Step 1: Write the failing test for event construction**
 
 File: `tests/test_ingest_worker.py`
 
@@ -258,7 +258,7 @@ def test_queue_finished_holds_totals():
     assert (evt.total, evt.ok, evt.errors) == (3, 2, 1)
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 pytest tests/test_ingest_worker.py -v
@@ -266,7 +266,7 @@ pytest tests/test_ingest_worker.py -v
 
 Expected: `ImportError: cannot import name 'ItemStarted'`.
 
-- [ ] **Step 3: Add event dataclasses to `gui.py`**
+- [x] **Step 3: Add event dataclasses to `gui.py`**
 
 In `src/tracktune_signals_db/gui.py`, replace the current contents with:
 
@@ -321,7 +321,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 ```bash
 pytest tests/test_ingest_worker.py -v
@@ -329,7 +329,7 @@ pytest tests/test_ingest_worker.py -v
 
 Expected: `4 passed`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/tracktune_signals_db/gui.py tests/test_ingest_worker.py
